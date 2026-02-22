@@ -1,0 +1,344 @@
+---
+title: ""
+format:
+  pdf:
+    number-sections: true
+code-line-numbers: true
+include-in-header:
+  text: |
+    \usepackage{fancyhdr}
+    \pagestyle{fancy}
+    \fancyhf{}
+    \fancyfoot[L]{\thepage}  % Numéro de page à gauche
+    \fancyfoot[R]{TP de Simulation Aléatoire II} % Texte centré
+    \renewcommand{\footrulewidth}{0.2pt} % Ligne au-dessus du pied de page
+---
+
+\tableofcontents
+\newpage
+
+## **Étude du niveau du lac Huron (données `LakeHuron`)**
+
+Les données contenues dans le fichier ***LakeHuron*** de la base de données de **R** fournissent les informations sur les mesures annuelles du niveau d’eau dans le Lac Huron sur la période allant de 1875 à 1972. Ranger ces données dans un vecteur *Obs.*
+
+### **Acquisition et visualisation des données**
+
+##### Chargement des données
+
+```{r}
+data(LakeHuron)             # Chargement du jeu de données
+Obs <- LakeHuron
+Obs                        # Aperçu des données
+```
+
+##### Visualisation des données
+
+```{r}
+plot(Obs, type = "l", 
+     main = "Niveau du lac Huron (1875-1972)", 
+     xlab = "Année", 
+     ylab = "Niveau (en pieds)") # Visualisation du jeu de donées
+```
+
+### **Fonction de répartition empirique**
+
+```{r}
+plot(ecdf(Obs), 
+     main = "Fonction de répartition empirique", 
+     xlab = "Niveau de l'eau", 
+     ylab = "F(x)"
+  )
+```
+
+### **Ajout de la fonction de répartition d'une loi normale**
+
+```{r}
+mu <- mean(Obs)       #Moyenne empirique
+sig <- sd(Obs)        # Ecart-type empirique
+
+plot(ecdf(Obs), 
+     main = "ECDF  et CDF normale (mu, sd empiriques)", 
+     xlab = "Niveau", 
+     ylab = "F(x)")
+
+xs <- seq(min(Obs), max(Obs), length.out = 200)
+
+lines(xs, 
+      pnorm(xs, mean = mu, sd = sig), 
+      col = "red", 
+      lwd = 2)
+
+legend("bottomright", 
+       legend = c("ECDF", "CDF normale"), 
+       col = c("black", "red"), 
+       lwd = 2)
+```
+
+### **Fonction de quantile empirique**
+
+```{r}
+N = length(Obs)
+probs = seq(from = 1/N, to = 1, by = 1/N)
+plot(probs, 
+     quantile(Obs, probs), 
+     type = "l", 
+     main = "Fonction de quantile empirique", 
+     xlab = "Probabilité", 
+     ylab = "Quantile")
+```
+
+### **QQ-plot**
+
+```{r}
+qqnorm(Obs, 
+       xlab='Q-Théorique', 
+       ylab='Q-empirique', 
+       main = "QQ-plot")
+qqline(Obs, col = "red")
+```
+
+### **Histogramme & densité normale**
+
+```{r}
+hist(Obs, 
+     freq = FALSE,  
+     main = "Histogramme avec densité normale", 
+     xlab = "Niveau", 
+     ylab='Densité', 
+     col = "lightblue") #Histograme des densités
+
+curve(dnorm(x, mean = mean(Obs), sd = sd(Obs)), 
+      col = "red", 
+      lwd = 2, 
+      add = TRUE) #Courbe de la loi normale
+```
+
+### **Estimateur à noyau de la densité**
+
+```{r}
+plot(density(Obs), 
+     main = "Densité estimée (noyau)")
+```
+
+-   **Noyau utilisé** : par défaut, c’est le **noyau gaussien**.
+
+-   **Fenêtre utilisée** : Bandwith = 0.4671. Par défaut, c’est la **règle de Silverman**.
+
+```{r}
+# Plusieurs estimateurs à noyau
+plot(density(Obs, kernel = "epanechnikov"), 
+     col = "blue", 
+     main = "Comparaison de fenêtres")
+
+lines(density(Obs, 
+      kernel = "rectangular"), 
+      col = "green")
+
+lines(density(Obs, kernel = "triangular"), 
+      col = "red")
+
+legend("topright", 
+       legend = c("epanechnikov", "rectangular", "triangular"), 
+       col = c("blue", "green", "red"), 
+       lwd = 1)
+```
+
+## **Intervalle de confiance par bootstrap**
+
+La population de laquelle l’échantillon de taille 20 ci-dessous : 51, 45, 49, 66, 53, 41, 58, 56, 60, 63, 75, 89, 73, 84, 66, 85, 73, 71, 78, 65, a été tiré a une distribution inconnue. On veut trouver un intervalle de confiance à 95% des moyennes échantillonnales (pour échantillons de taille 20).
+
+```{r}
+#| warning: false
+# Installer si nécessaire
+# install.packages("boot")
+
+library(boot)
+
+# Notre échantillon
+echantillon <- c(51, 45, 49, 66, 53, 41, 
+                 58, 56, 60, 63, 75, 89, 
+                 73, 84, 66, 85, 73, 71, 78, 65)
+
+# 1. Fonction qui calcule la moyenne sur un échantillon bootstrap
+moyenne_boot <- function(data, indices) {
+  # indices = sélection bootstrap donnée par boot()
+  echantillon_resample <- data[indices]
+  return(mean(echantillon_resample))
+}
+
+# 2. Tester plusieurs valeurs de B
+valeurs_B <- c(50, 200, 1000, 5000)
+
+for (B in valeurs_B) {
+  set.seed(42)
+  
+  boot_res <- boot(data = echantillon, statistic = moyenne_boot, R = B)
+  
+  # Intervalle de confiance
+  IC <- boot.ci(boot_res)
+  
+  cat("B =", B, "\n")
+  print(boot_res)
+  print(IC)  # affiche l'IC 95%
+  cat("\n")
+}
+```
+
+## **Données `rivers`**
+
+On se propose d’étudier les données *rivers* sur la longueur des principaux grands fleuves de l’Amérique du Nord de la base de données de **R**.
+
+### **Fonction de répartition empirique**
+
+```{r}
+data(rivers)
+dataa <- rivers
+dataa
+```
+
+```{r}
+#| warning: false
+plot(ecdf(rivers), 
+     main = "Fonction de répartition empirique - rivers")
+```
+
+### **Superposition de la loi normale**
+
+```{r}
+#| warning: false
+plot(ecdf(rivers), main = "ECDF - rivers VS CDF ")
+curve(pnorm(x, mean = mean(rivers), sd = sd(rivers)), 
+      col = "red", lwd = 2, add = TRUE)
+
+legend("bottomright", 
+       legend = c("ECDF de rivers", " CDF de la Loi normale"), 
+       col = c("black", "red"), 
+       lwd = 2)
+```
+
+### **Tests d’ajustement**
+
+Hypothèse :
+
+$H_o$ : les données de *rivers* suivent une loi normale.
+
+$H_1$ : les données de *rivers* ne suivent pas une loi normale
+
+```{r}
+#| warning: false
+# Test de Kolmogorov-Smirnov
+ks.test(rivers, "pnorm", mean = mean(rivers), sd = sd(rivers))
+
+# Test de Shapiro-Wilk
+shapiro.test(rivers)
+```
+
+**Interprétations:**
+
+-   **p-value \< 0.05**, on **rejette l’hypothèse de normalité**. Alors **Les données `rivers` ne suivent pas une loi normale au risque de 5%**.
+
+## **Comparaison de bactéries avant/après**
+
+La quantité de bactéries par cm^3^ de lait provenant de huit vaches différentes est estimée après la traite et 24 heures plus tard. On se demande s’il existe un accroissement significatif du nombre de bactéries par cm^3^ au cours du temps.
+
+#### Données
+
+On considère les hypothèses :
+
+Soit $\mu_1$ et $\mu_2$ les moyennes respectivement avant et après
+
+-   **Hypothèse nulle** $H_0$​ : pas d’accroissement au cours du temps
+
+$H_o$ : $\mu_1$ $=$ $\mu_2$
+
+-   **Hypothèse alternative** $H_1$​ : accroissement au cours du temps
+
+$H_1$ : $\mu_1$ $<$ $\mu_2$.
+
+On utilise un Paired T-Test. Il est unilatéral à gauche.
+
+```{r}
+#| warning: false
+
+avant <- c(12000, 13000, 21500, 17000, 15000, 22000, 11000, 21000)
+apres <- c(11000, 20000, 31000, 28000, 26000, 30000, 16000, 29000)
+```
+
+### **Test t apparié (hypothèse normale)**
+
+```{r}
+#| warning: false
+t.test(avant, apres, paired = TRUE, alternative = "less")
+```
+
+**Interprétations:**
+
+-   **p-value \< 0.05**, on **rejette l’hypothèse de null**.
+-   Au risque de 5%, alors il y a une augmentation significative du nombre de bactéries au cours du temps.
+
+### **Test du signe**
+
+On considère les hypothèses :
+
+Soit $me_1$ et $me_2$ les médianes respectivement avant et après
+
+-   **Hypothèse nulle** $H_0$​ : pas d’accroissement au cours du temps
+
+$H_o$ : $me_1$ $=$ $me_2$
+
+-   **Hypothèse alternative** $H_1$​ : accroissement au cours du temps
+
+$H_1$ : $me_1$ $<$ $me_2$.
+
+```{r}
+#| warning: false
+# Calculer les différences
+differences <- apres - avant
+
+# Compter les nombres de différences 
+nb_positif <- sum(differences > 0)
+nb_negatif <- sum(differences < 0)
+
+# Compter le nombre total d'observations 
+n <- nb_positif + nb_negatif
+
+# Effectuer le test binomial
+# H0: la probabilité d'une différence positive est de 0.5
+test_signes <- binom.test(nb_negatif, n = n, p = 0.5, alternative = "less")
+
+# Afficher les résultats
+print(test_signes)
+
+```
+
+**Interprétations:**
+
+-   **p-value \< 0.05**, on **rejette l’hypothèse de null**.
+-   Au risque de 5%, il y a une augmentation du nombre de bactéries.
+
+### **Test de Wilcoxon (Mann-Whitney apparié)**
+
+On considère les hypothèses :
+
+Soit $F_1$ et $F_2$ les fonctions de répartitions respectivement avant et après
+
+-   **Hypothèse nulle** $H_0$​ : pas d’accroissement au cours du temps
+
+$H_o$ : $F_1$ $=$ $F_2$
+
+-   **Hypothèse alternative** $H_1$​ : accroissement au cours du temps
+
+$H_1$ : $F_1$ $<$ $F_2$.
+
+```{r}
+#| warning: false
+wilcox.test(avant, apres, paired = TRUE, alternative = "less")
+```
+
+### **Conclusion générale :**
+
+-   Les trois tests permettent de **conclure à une augmentation significative** du nombre de bactéries après 24h.
+
+-   Le **test t** suppose la normalité des différences.
+
+-   Les **tests non paramétriques** (signe et Wilcoxon) **ne supposent pas la normalité**.
